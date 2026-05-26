@@ -1,0 +1,249 @@
+---
+title: "SIM_CM1_E_M0725067"
+author: "Jane"
+date: "2026-05-26"
+
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    number_sections: true
+    theme: flatly
+    highlight: tango
+---
+<style>
+
+body{
+  font-family: Arial;
+  background-color: #fafafa;
+  line-height: 1.7;
+}
+
+h1{
+  color: #1f4e79;
+}
+
+h2{
+  color: #8b0000;
+}
+
+</style>
+
+# Identitas 
+Nama : Jane Ivana Sinaga
+NIM : M0725067
+Kelas : E
+
+# Pendahuluan
+Database Sakila merupakan database contoh dari MySQL yang berisi data rental film.
+Pada analisis ini, saya ingin menampilkan genre film yang menghasilkan revenue paling tinggi berdasarkan data rental pelanggan.
+
+
+```{r}
+# Load Library
+library(DBI)
+library(RMySQL)
+library(tidyverse)
+```
+```{r}
+# koneksi ke MySQL
+con <- dbConnect(
+  MySQL(),
+  user = "root",
+  password = "admin123",
+  dbname = "sakila",
+  host = "127.0.0.1",
+  port = 3306
+)
+```
+
+```{r}
+# melihat isi tabel pada database sakila
+dbListTables(con)
+```
+
+```{r}
+# query SQL untuk mengambil data genre film,
+# total rental, dan total revenue
+
+query <- "
+SELECT 
+    c.name AS category,
+    COUNT(r.rental_id) AS total_rental,
+    SUM(p.amount) AS total_revenue
+
+FROM category c
+
+JOIN film_category fc 
+    ON c.category_id = fc.category_id
+
+JOIN film f 
+    ON fc.film_id = f.film_id
+
+JOIN inventory i 
+    ON f.film_id = i.film_id
+
+JOIN rental r 
+    ON i.inventory_id = r.inventory_id
+
+JOIN payment p 
+    ON r.rental_id = p.rental_id
+
+GROUP BY c.name
+ORDER BY total_revenue DESC
+"
+
+# menjalankan query
+data_sakila <- dbGetQuery(con, query)
+
+# menampilkan data
+data_sakila
+```
+
+```{r}
+# melihat beberapa data awal
+head(data_sakila)
+
+# ringkasan data
+summary(data_sakila)
+```
+
+```{r}
+#Visualisasi Revenue Genre Film
+ggplot(data_sakila,
+       aes(x = reorder(category, total_revenue),
+           y = total_revenue,
+           fill = total_revenue)) +
+
+  geom_bar(stat = "identity") +
+
+  coord_flip() +
+
+  labs(
+    title = "Revenue Genre Film",
+    subtitle = "Database Sakila",
+    x = "Genre",
+    y = "Total Revenue"
+  ) +
+
+  theme_minimal()
+```
+Dari grafik terlihat beberapa genre memiliki revenue lebih tinggi dibanding genre lain. Hal ini kemungkinan dipengaruhi oleh jumlah rental yang lebih besar.
+
+
+# Analisis Korelasi
+Korelasi digunakan untuk melihat hubungan antara total rental dan total revenue.
+
+## Persamaan Korelasi Pearson
+
+\[
+r = \frac{\sum (x_i - \bar{x})(y_i - \bar{y})}
+{\sqrt{\sum (x_i - \bar{x})^2 \sum (y_i - \bar{y})^2}}
+\]
+
+```{r}
+cor(
+  data_sakila$total_rental,
+  data_sakila$total_revenue
+)
+```
+
+
+
+# Analisis Regresi Linear
+## Persamaan Regresi Linear
+
+\[
+Y = \beta_0 + \beta_1 X + \epsilon
+\]
+
+```{r}
+# membuat model regresi linear
+
+model <- lm(total_revenue ~ total_rental,
+            data = data_sakila)
+
+summary(model)
+```
+dari hasil regresi terlihat bahwa total rental memiliki pengaruh positif terhadap total revenue.
+
+
+# Analisis Statistik Deskriptif
+Analisis statistik deskriptif digunakan untuk melihat gambaran umum data revenue dan rental.
+
+```{r}
+# statistik deskriptif
+
+summary(data_sakila)
+```
+
+```{r}
+# mencari revenue tertinggi
+
+max(data_sakila$total_revenue)
+
+# mencari rental tertinggi
+
+max(data_sakila$total_rental)
+```
+Hasil statistik menunjukkan adanya perbedaan revenue antar genre film.
+Beberapa genre memiliki total rental dan revenue yang jauh lebih tinggi dibanding genre lainnya.
+
+# Visualisasi Hubungan Rental dan Revenue
+Visualisasi berikut menunjukkan hubungan antara total rental dan total revenue tiap genre film.
+```{r}
+ggplot(data_sakila,
+       aes(x = total_rental,
+           y = total_revenue)) +
+
+  geom_point(size = 4,
+             color = "steelblue") +
+
+  geom_smooth(method = "lm",
+              se = FALSE,
+              color = "red") +
+
+  labs(
+    title = "Hubungan Total Rental dan Revenue",
+    x = "Total Rental",
+    y = "Total Revenue"
+  ) +
+
+  theme_minimal()
+```
+Berdasarkan scatter plot terlihat adanya kecenderungan hubungan positif antara jumlah rental dan total revenue.
+Semakin tinggi jumlah rental maka revenue juga cenderung meningkat.
+
+# Persentase Revenue Genre Film
+```{r}
+pie(
+  data_sakila$total_revenue,
+  labels = data_sakila$category,
+  main = "Persentase Revenue Genre Film"
+)
+```
+
+Pie chart menunjukkan kontribusi masing-masing genre terhadap total revenue keseluruhan.
+
+# Interpretasi
+1. Berdasarkan grafik bar chart terlihat bahwa terdapat perbedaan revenue antar genre film pada database Sakila.
+2. Genre dengan jumlah rental lebih tinggi cenderung menghasilkan total revenue yang lebih besar dibanding genre lainnya.
+3. Scatter plot menunjukkan adanya hubungan positif antara total rental dan total revenue.
+4. Pola titik pada scatter plot membentuk arah naik sehingga dapat disimpulkan bahwa peningkatan rental biasanya diikuti peningkatan revenue.
+5. Hasil korelasi menunjukkan hubungan yang cukup kuat antara jumlah rental dan total revenue.
+6. Hasil regresi linear menunjukkan bahwa total rental memiliki pengaruh terhadap revenue yang diperoleh.
+7. Menurut saya, genre dengan revenue tinggi kemungkinan memiliki jumlah inventory lebih banyak atau lebih diminati pelanggan sehingga lebih sering disewa.
+8. Secara keseluruhan, aktivitas rental film memberikan pengaruh besar terhadap pendapatan pada masing-masing genre film.
+
+# Disconnect Database
+```{r}
+# memutus koneksi database
+
+dbDisconnect(con)
+```
+
+
+
+# Kesimpulan
+Analisis pada database Sakila menunjukkan adanya hubungan positif antara jumlah rental dan revenue film.
+Genre dengan rental tinggi biasanya menghasilkan pendapatan lebih besar dibanding genre lain.
